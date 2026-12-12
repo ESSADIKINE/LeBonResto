@@ -34,9 +34,10 @@ pm2 startup systemd -u ubuntu --hp /home/ubuntu >/dev/null || true
 log "3/8 Firewall: only SSH (22), HTTP (80), HTTPS (443)"
 # Oracle's Ubuntu image ships iptables rules that REJECT everything except SSH.
 # Open 80/443 before that REJECT rule (UFW is not used: it conflicts with these rules).
-for p in 80 443; do
-  iptables -C INPUT -p tcp --dport "$p" -m state --state NEW -j ACCEPT 2>/dev/null \
-    || iptables -I INPUT 6 -p tcp --dport "$p" -m state --state NEW -j ACCEPT
+for p in 443 80; do
+  while iptables -D INPUT -p tcp --dport "$p" -m state --state NEW -j ACCEPT 2>/dev/null; do :; done
+  REJECT_LINE="$(iptables -L INPUT -n --line-numbers | awk '/REJECT/{print $1; exit}')"
+  iptables -I INPUT "${REJECT_LINE:-1}" -p tcp --dport "$p" -m state --state NEW -j ACCEPT
 done
 netfilter-persistent save
 
